@@ -63,6 +63,12 @@ docker stop django-todo
 docker rm django-todo
 \`\`\`
 
+## Live application
+
+The Render web service is deployed: https://prashu-exp15-django-todo.onrender.com/
+
+Open the link and verify create, edit, complete/reopen and delete operations. The first request after inactivity may take time while the free instance wakes.
+
 ## Deploy publicly on Render
 
 The repository root contains \`render.yaml\`, a Render Blueprint that defines a Django web service and a PostgreSQL database.
