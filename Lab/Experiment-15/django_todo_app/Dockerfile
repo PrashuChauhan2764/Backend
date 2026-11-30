@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p /app/data
+RUN mkdir -p /app/data && python manage.py collectstatic --noinput
 
 ENV DB_PATH=/app/data/db.sqlite3
 EXPOSE 8000
