@@ -1,120 +1,99 @@
-# Dockerized Django Todo Application
+# Django Todo Application — Docker + Render
 
-**Experiment 15 — Backend Development | Final Examination Task**
+**Experiment 15 | Backend Development**
 
-A Django-based Todo application packaged with Docker. It supports creating, viewing, editing, completing/reopening, and deleting tasks. SQLite is stored in a host-mounted directory so records survive container removal and recreation.
+A Django Todo application with create, view, edit, complete/reopen and delete operations. The same codebase supports:
+
+- Local Docker execution with SQLite stored in a Windows bind-mounted \`docker-data/\` directory.
+- Public Render deployment using PostgreSQL, Gunicorn and WhiteNoise for static assets.
 
 ## Technologies
 
-- Python 3.12
-- Django 5.2
-- SQLite
-- HTML, CSS and Django Template Language
-- Docker
+Python 3.12, Django 5.2, SQLite (local Docker), PostgreSQL (Render), Gunicorn, WhiteNoise and Docker.
 
-## Project structure
-
-```text
-django_todo_app/
-├── todo/
-│   ├── migrations/
-│   ├── static/todo/style.css
-│   ├── templates/todo/
-│   ├── models.py
-│   ├── urls.py
-│   └── views.py
-├── todo_project/
-│   ├── settings.py
-│   └── urls.py
-├── docker-data/          # Host-mounted persistent database directory
-├── manage.py
-├── requirements.txt
-├── Dockerfile
-├── .dockerignore
-└── README.md
-```
-
-## Run locally on Windows
+## Local setup on Windows
 
 Open PowerShell in this directory:
 
-```powershell
+\`\`\`powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install -r requirements.txt
-$env:DB_PATH = "$PWD\docker-data\db.sqlite3"
+$env:DB_PATH = "$PWD\\docker-data\\db.sqlite3"
 python manage.py migrate
 python manage.py runserver
-```
+\`\`\`
 
 Open http://127.0.0.1:8000.
 
-## Build the Docker image
+## Docker image
 
-Make sure Docker Desktop is running, then execute:
+Start Docker Desktop, then run:
 
-```powershell
+\`\`\`powershell
 docker build -t django-todo:v1 .
 docker images
-```
+docker run -d --name django-todo -p 8080:8000 -v "\${PWD}/docker-data:/app/data" django-todo:v1
+\`\`\`
 
-## Run with persistent storage
+Open http://localhost:8080.
 
-Run from the project directory in Windows PowerShell:
+The host folder \`docker-data\` is mounted at \`/app/data\`. Django writes SQLite to \`/app/data/db.sqlite3\`, so database data is stored on the Windows host rather than the container layer.
 
-```powershell
-docker run -d --name django-todo -p 8080:8000 -v "${PWD}/docker-data:/app/data" django-todo:v1
-```
+### Persistence demonstration
 
-Open **http://localhost:8080**.
+Create a task, then run:
 
-The host folder `docker-data` is mounted at `/app/data` inside the container. Django uses `DB_PATH=/app/data/db.sqlite3`, so SQLite writes directly to the mounted host directory rather than the container's writable layer.
+\`\`\`powershell
+docker stop django-todo
+docker rm django-todo
+docker run -d --name django-todo -p 8080:8000 -v "\${PWD}/docker-data:/app/data" django-todo:v1
+\`\`\`
 
-## Verify the container
+Refresh the app and verify that the task still exists. Do not delete \`docker-data\\db.sqlite3\`.
 
-```powershell
+### Useful Docker commands
+
+\`\`\`powershell
 docker ps
 docker logs django-todo
 docker exec django-todo python manage.py check
 docker exec django-todo ls -l /app/data
-```
-
-## Persistence test (required)
-
-1. Open the application and create a task with a recognizable title, for example `Docker persistence check`.
-2. Confirm the task appears in the list.
-3. Stop and remove the container:
-
-```powershell
 docker stop django-todo
 docker rm django-todo
-```
+\`\`\`
 
-4. Confirm `docker-data\db.sqlite3` still exists on the Windows host.
-5. Recreate the container with the **same** bind mount:
+## Deploy publicly on Render
 
-```powershell
-docker run -d --name django-todo -p 8080:8000 -v "${PWD}/docker-data:/app/data" django-todo:v1
-```
+The repository root contains \`render.yaml\`, a Render Blueprint that defines a Django web service and a PostgreSQL database.
 
-6. Refresh http://localhost:8080. The previously created task must still be present.
+1. Push/confirm the latest changes on the GitHub \`main\` branch.
+2. Sign in to Render at https://dashboard.render.com/.
+3. Choose **New → Blueprint**.
+4. Connect the GitHub repository **PrashuChauhan2764/Backend**.
+5. Render detects the root \`render.yaml\`. Review the web service and database resources.
+6. Apply the Blueprint and wait for the first deployment to finish.
+7. Open the generated \`*.onrender.com\` service URL shown in the Render dashboard.
 
-## Useful Docker commands
+The Blueprint configures the service root to this Django project, installs requirements, collects static files, applies migrations, and starts Gunicorn on Render's assigned \`$PORT\`. It generates a Django secret key and supplies the PostgreSQL connection string to the application.
 
-| Purpose | Command |
-|---|---|
-| Build image | `docker build -t django-todo:v1 .` |
-| List images | `docker images` |
-| Start container | `docker run -d --name django-todo -p 8080:8000 -v "${PWD}/docker-data:/app/data" django-todo:v1` |
-| List running containers | `docker ps` |
-| View logs | `docker logs django-todo` |
-| Execute a command inside | `docker exec django-todo python manage.py check` |
-| Stop container | `docker stop django-todo` |
-| Remove container | `docker rm django-todo` |
+### Render database and free-plan limitations
 
-## Notes
+The hosted service uses PostgreSQL, not the local SQLite file. This is deliberate: a free Render web service has an ephemeral filesystem, so SQLite data written there is not reliable persistent storage. The Blueprint currently requests Render's free PostgreSQL plan for a no-cost trial. Render free PostgreSQL databases expire after their published free period (currently 30 days); for longer-term data retention, use a paid PostgreSQL instance and confirm its backup/retention settings. Free web services may also spin down after inactivity, so the first request can take time to wake.
 
-- The image contains application code and dependencies; the SQLite database is kept outside the image in the mounted host directory.
-- Do not delete or replace `docker-data\db.sqlite3` if you need to preserve records.
-- This configuration is intended for a local academic Docker demonstration. Before public production deployment, configure a strong secret key, restricted allowed hosts, HTTPS, secure cookies, and a production database.
-- GitHub Pages hosts the experiment documentation only. It does not execute the Django backend or Docker container.
+### Render environment variables
+
+The Blueprint configures:
+
+- \`DJANGO_DEBUG=0\`
+- \`DJANGO_SECRET_KEY\` (generated by Render)
+- \`DJANGO_ALLOWED_HOSTS=.onrender.com,localhost,127.0.0.1\`
+- \`DATABASE_URL\` (injected from the Blueprint's PostgreSQL database)
+
+Do not commit real production secrets to GitHub.
+
+## Important distinction
+
+- Docker persistence is demonstrated locally through the Windows bind mount.
+- Render persistence is provided by PostgreSQL.
+- GitHub Pages hosts the experiment documentation; it does not execute Django.
