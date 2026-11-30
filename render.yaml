@@ -1,0 +1,30 @@
+databases:
+  - name: prashu-exp15-todo-db
+    databaseName: prashu_todo
+    user: prashu_todo_user
+    plan: free
+    region: singapore
+
+services:
+  - type: web
+    name: prashu-exp15-django-todo
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: Lab/Experiment-15/django_todo_app
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput
+    startCommand: gunicorn todo_project.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        value: ".onrender.com,localhost,127.0.0.1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: prashu-exp15-todo-db
+          property: connectionString
